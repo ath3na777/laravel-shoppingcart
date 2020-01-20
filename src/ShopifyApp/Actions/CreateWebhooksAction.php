@@ -3,7 +3,6 @@
 namespace OhMyBrew\ShopifyApp\Actions;
 
 use Illuminate\Support\Facades\Config;
-use OhMyBrew\ShopifyApp\Facades\ShopifyApp;
 use OhMyBrew\ShopifyApp\Services\IApiHelper;
 use OhMyBrew\ShopifyApp\Interfaces\IShopQuery;
 
@@ -42,33 +41,23 @@ class CreateWebhooksAction
 
     /**
      * Execution.
+     * TODO: Rethrow an API exception.
      *
-     * @param string $shopDomain The shop's domain.
+     * @param int $shopId The shop ID.
      *
      * @return array
      */
-    public function __invoke(string $shopDomain): array
+    public function __invoke(int $shopId): array
     {
-        // Get the shop
-        $shop = $this->shopQuery->getByDomain(ShopifyApp::sanitizeShopDomain($shopDomain));
-
-        // Set the API instance
-        $this->apiHelper->setInstance($shop->api());
-
-        // Get the webhooks in config
-        $configWebhooks = Config::get('shopify-app.webhooks');
-
-        // Get the webhooks existing in for the shop
-        $webhooks = $this->apiHelper->getWebhooks();
-
         /**
          * Checks if a webhooks exists already in the shop.
          *
-         * @param array $webhook The webhook config.
+         * @param array $webhook  The webhook config.
+         * @param array $webhooks The current webhooks to search.
          *
          * @return bool
          */
-        $exists = function (array $webhook) use ($webhooks): bool {
+        $exists = function (array $webhook, array $webhooks): bool {
             foreach ($webhooks as $shopWebhook) {
                 if ($shopWebhook->address === $webhook['address']) {
                     // Found the webhook in our list
@@ -79,10 +68,22 @@ class CreateWebhooksAction
             return false;
         };
 
+        // Get the shop
+        $shop = $this->shopQuery->getById($shopId);
+
+        // Set the API instance
+        $this->apiHelper->setInstance($shop->api());
+
+        // Get the webhooks in config
+        $configWebhooks = Config::get('shopify-app.webhooks');
+
+        // Get the webhooks existing in for the shop
+        $webhooks = $this->apiHelper->getWebhooks();
+
         $created = [];
         foreach ($configWebhooks as $webhook) {
             // Check if the required webhook exists on the shop
-            if (!$exists($webhook)) {
+            if (!$exists($webhook, $webhooks)) {
                 // It does not... create the webhook
                 $this->api->createWebhook($webhook);
 
