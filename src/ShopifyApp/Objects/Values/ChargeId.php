@@ -6,7 +6,7 @@ use Funeralzone\ValueObjects\Scalars\IntegerTrait;
 use Funeralzone\ValueObjects\ValueObject;
 
 /**
- * Value object for charge's ID.
+ * Value object for charge ID.
  */
 final class ChargeId implements ValueObject
 {
